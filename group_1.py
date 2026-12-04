@@ -101,14 +101,12 @@ def ex02():
     print_table(
         title="Exercício 2 - chamada direta x asyncio.to_thread",
         rows=[
-            ["chamada direta", t_direct,
-                  TASK_COUNT * BLOCKING_SECONDS, "o loop fica preso"],
-            ["asyncio.to_thread", t_threaded, BLOCKING_SECONDS,
-                  "o loop fica livre"]
+            ["chamada direta", t_direct, TASK_COUNT * BLOCKING_SECONDS, "o loop fica preso"],
+            ["asyncio.to_thread", t_threaded, BLOCKING_SECONDS, "o loop fica livre"]
         ],
         headers=["execução", "medido (s)", "esperado (s)", "Event Loop"],
         floatfmt=("", ".2f", ".1f", "")
-    )  
+    )
     print(f"\nResultados: {threaded}")
 
 async def stage_collect(items, out_queue, log):
