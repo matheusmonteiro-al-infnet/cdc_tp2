@@ -1,9 +1,11 @@
 import sys
+from math import log2
 from utils import menu, print_table, benchmark, generate_vector
 
 sys.setrecursionlimit(10000)
 
 VALUES = [7, 10, 4, 3, 20, 15, 8, 1]
+SAMPLES = 30
 SIZES = [500, 1000, 2000]
 HISTORY_K = 3
 PATTERNS = {
@@ -23,7 +25,8 @@ def make_counter():
         "recursions": 0,
         "comparisons": 0,
         "swaps": 0,
-        "shifts": 0
+        "shifts": 0,
+        "depth": 0
     }
 
 def less(a:int, b:int, counter:dict):
@@ -155,23 +158,24 @@ def ex02():
         "trocas hist",
         "recursões conv",
         "recursões hist",
+        "passos conv",
+        "passos hist",
         "passos / n conv",
-        "passos / n2 conv",
+        "passos / n² conv",
         "passos / n hist",
-        "passos / n2 hist"
+        "passos / n² hist",
+        "speedup"
     ]
-    print(f"Histórico K = {HISTORY_K} escolhas; três posições procuradas")
-    for label, position in POSITIONS.items():
-        def measure(name:str, n:int):
-            pattern = PATTERNS[name]
-            values = generate_vector(n, pattern)
+    def measure(name:str, n:int):
+        pattern = PATTERNS[name]
+        values = generate_vector(n, pattern)
+        out = {}
+        for label, position in POSITIONS.items():
             k = position(n)
             plain_counter = make_counter()
             hist_counter = make_counter()
-            items = values.copy()
-            plain = quickselect(items, k, 0, n - 1, plain_counter)
-            items = values.copy()
-            hist = quickselect_history(items, k, 0, n - 1, [], hist_counter)
+            plain = quickselect(values.copy(), k, 0, n - 1, plain_counter)
+            hist = quickselect_history(values.copy(), k, 0, n - 1, [], hist_counter)
             assert plain == hist == sorted(values)[k]
             plain_total = (
                 plain_counter["comparisons"] +
@@ -183,57 +187,185 @@ def ex02():
                 hist_counter["swaps"] +
                 hist_counter["recursions"]
             )
-            return(
+            out[label] = [
                 plain_counter["comparisons"],
                 hist_counter["comparisons"],
                 plain_counter["swaps"],
                 hist_counter["swaps"],
                 plain_counter["recursions"],
                 hist_counter["recursions"],
+                plain_total,
+                hist_total,
                 plain_total / n,
                 plain_total / (n * n),
                 hist_total / n,
-                hist_total / (n * n)
-            )
+                hist_total / (n * n),
+                plain_total / hist_total
+            ]
+        return out
+    print(f"Histórico K = {HISTORY_K} escolhas; três posições procuradas")
+    rows_one_sample = benchmark(
+        axes={
+            "entrada": ["ordenado", "decrescente"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics,
+        samples=1,
+        inner="K"
+    )
+    rows_thirty_samples = benchmark(
+        axes={
+            "entrada": ["aleatório", "quase ordenado"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics,
+        samples=30,
+        inner="K"
+    )
+    rows = rows_one_sample + rows_thirty_samples
+    print_table(
+        title="Exercício 2 - contagem por entrada e posição",
+        rows=rows,
+        headers=["entrada", "n", "K"] + metrics[:6],
+        floatfmt=(".0f")
+    )
+    print_table(
+        title="Exercício 2 - quem faz menos passos",
+        rows=rows,
+        headers=["entrada", "n", "K", "passos conv", "passos hist", "speedup"],
+        floatfmt=("", ".0f", "", ".0f", ".0f", ".2f")
+    )
+    print_table(
+        title="Exercício 2 - dividido por n e n²",
+        rows=rows,
+        headers=["entrada", "n", "K"] + metrics[8:12],
+        floatfmt=("", ".0f", "", ".2f", ".4f", ".2f", ".4f")
+    )
 
-        rows_one_sample = benchmark(
-            axes={
-                "entrada": ["ordenado", "decrescente"],
-                "n": SIZES
-            },
-            measure_fn=measure,
-            metrics=metrics,
-            samples=1
-        )
-        rows_thirty_samples = benchmark(
-            axes={
-                "entrada": ["aleatório", "quase ordenado"],
-                "n": SIZES
-            },
-            measure_fn=measure,
-            metrics=metrics,
-            samples=30
-        )
-        rows = rows_one_sample + rows_thirty_samples
-        print_table(
-            title=f"{label}: contagem por entrada",
-            rows=rows,
-            headers=["entrada", "n"] + metrics[:6],
-            floatfmt=(".0f")
-        )
-        print_table(
-            title=f"{label}: dividido por n e n²",
-            rows=rows,
-            headers=["entrada", "n"] + metrics[6:],
-            floatfmt=("", ".0f", ".2f", ".4f", ".2f", ".4f")
-        )
+def median_of_three(items:list, left:int, right:int):
+    middle = (left + right) // 2
+    trio = [
+        (items[left], left),
+        (items[middle], middle),
+        (items[right], right)
+    ]
+    insertion_sort(trio, 0, 2)
+    return trio[1][1]
 
+def quicksort(values:list, use_median:bool=False):
+    items = values.copy()
+    counter = make_counter()
+    def _quicksort(items:list, left:int, right:int, counter:dict, depth:int=0):
+        counter["recursions"] += 1
+        if depth > counter["depth"]:
+            counter["depth"] = depth
+        if right - left <= 0:
+            return
+        chosen = median_of_three(items, left, right) if use_median else right
+        pivot_index = partition(items, left, right, counter, chosen)
+        _quicksort(items, left, pivot_index - 1, counter, depth + 1)
+        _quicksort(items, pivot_index + 1, right, counter, depth + 1)
+    _quicksort(items, 0, len(items) - 1, counter)
+    return items, counter
+
+def ex03():
+    def measure(name:str, n:int):
+        pattern = PATTERNS[name]
+        values = generate_vector(n, pattern)
+        plain_items, plain = quicksort(values)
+        med3_items, med3 = quicksort(values, True)
+        assert plain_items == med3_items == sorted(values)
+        plain_total = (
+            plain["comparisons"] +
+            plain["swaps"] +
+            plain["recursions"]
+        )
+        med3_total = (
+            med3["comparisons"] +
+            med3["swaps"] +
+            med3["recursions"]
+        )
+        n_log_n = n * log2(n)
+        return(
+            plain["comparisons"],
+            med3["comparisons"],
+            plain["swaps"],
+            med3["swaps"],
+            plain["recursions"],
+            med3["recursions"],
+            plain["depth"],
+            med3["depth"],
+            plain_total,
+            med3_total,
+            plain_total / med3_total,
+            plain_total / n_log_n,
+            plain_total / (n * n),
+            med3_total / n_log_n,
+            med3_total / (n * n)
+        )
+    metrics = [
+        "comp fixo",
+        "comp med3",
+        "trocas fixo",
+        "trocas med3",
+        "recursões fixo",
+        "recursões med3",
+        "profundidade fixo",
+        "profundidade med3",
+        "passos fixo",
+        "passos med3",
+        "speedup",
+        "passos / n log n fixo",
+        "passos / n² fixo",
+        "passos / n log n med3",
+        "passos / n² med3"
+    ]
+    rows_one_sample = benchmark(
+        axes={
+            "entrada": ["ordenado", "decrescente"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics,
+        samples=1
+    )
+    rows_thirty_samples = benchmark(
+        axes={
+            "entrada": ["aleatório", "quase ordenado"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics,
+        samples=30
+    )
+    rows = rows_one_sample + rows_thirty_samples
+    print_table(
+        title="Exercício 3 - contagem por entrada",
+        rows=rows,
+        headers=["entrada", "n"] + metrics[:8],
+        floatfmt=(".0f")
+    )
+    print_table(
+        title="Exercício 3 - quem faz menos passos",
+        rows=rows,
+        headers=["entrada", "n", "passos fixo", "passos med3", "speedup"],
+        floatfmt=("", ".0f", ".0f", ".0f", ".2f")
+    )
+    print_table(
+        title="Exercício 3 - dividido por n log n e n²",
+        rows=rows,
+        headers=["entrada", "n"] + metrics[11:],
+        floatfmt=("", ".0f", ".2f", ".4f", ".2f", ".4f")
+    )
 def main():
     menu(
         title="Grupo 2 - QuickSort e QuickSelect",
         options={
             "Ex01 - QuickSelect: k-ésimo menor elemento": ex01,
             "Ex02 - Pivô pelas últimas K escolhas": ex02,
+            "Ex03 - QuickSort: pivô fixo x mediana de três": ex03
         }
     )
 

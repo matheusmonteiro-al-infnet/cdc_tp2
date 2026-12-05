@@ -45,19 +45,30 @@ def generate_vector(n: int, pattern: str):
     }
     return patterns[pattern]()
 
-def benchmark(
-        axes: dict,
-        measure_fn: Callable,
-        metrics: list,
-        samples: int = 5
-    ):
+def benchmark(axes:dict, measure_fn, metrics:list, samples:int=5, inner:str=""):
     rows = []
     for combo in product(*axes.values()):
         results = [measure_fn(*combo) for _ in range(samples)]
-        row = dict(zip(axes, combo))
-        for i, metric in enumerate(metrics):
-            row[metric] = average([r[i] for r in results])
-        rows.append(row)
+        first = results[0]
+        if isinstance(first, dict):
+            assert inner, "measure_fn devolveu dicionário, mas inner não recebeu o nome da coluna do rótulo"
+            for key in first:
+                assert len(first[key]) == len(metrics), (
+                    f"measure_fn devolveu {len(first[key])} valores em {key!r} e metrics tem {len(metrics)} nomes"
+                )
+                row = dict(zip(axes, combo))
+                row[inner] = key
+                for i, metric in enumerate(metrics):
+                    row[metric] = average([r[key][i] for r in results])
+                rows.append(row)
+        else:
+            assert len(first) == len(metrics), (
+                f"measure_fn devolveu {len(first)} valores e metrics tem {len(metrics)} nomes"
+            )
+            row = dict(zip(axes, combo))
+            for i, metric in enumerate(metrics):
+                row[metric] = average([r[i] for r in results])
+            rows.append(row)
     return rows
 
 def menu(title: str, options: dict):
