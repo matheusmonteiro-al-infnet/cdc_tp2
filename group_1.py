@@ -359,18 +359,19 @@ def ex07():
         return (t_seq * 1000, t_par * 1000)
 
     print("Matrizes n x n de números aleatórios\n")
-    rows, headers = benchmark(
+    rows = benchmark(
         axes={"n": MATRIX_SIZES},
         measure_fn=measure,
         metrics=["sequencial (ms)", "paralela (ms)"],
         samples=3
     )
-    rows, headers = add_speedup(rows, headers, slow=1, fast=2)
+    rows = add_speedup(
+        rows, slow="sequencial (ms)", fast="paralela (ms)"
+    )
 
     print_table(
         title="Exercício 7 - multiplicação de matrizes: sequencial x prange",
         rows=rows,
-        headers=headers,
         floatfmt=(".0f", ".1f", ".1f", ".2f")
     )
 

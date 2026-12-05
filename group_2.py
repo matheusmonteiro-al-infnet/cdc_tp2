@@ -1,10 +1,26 @@
-from utils import menu, print_table
+import sys
+from utils import menu, print_table, benchmark, generate_vector
+
+sys.setrecursionlimit(10000)
 
 VALUES = [7, 10, 4, 3, 20, 15, 8, 1]
+SIZES = [500, 1000, 2000]
+HISTORY_K = 3
+PATTERNS = {
+    "aleatório": "random",
+    "ordenado": "sorted",
+    "decrescente": "reverse",
+    "quase ordenado": "nearly_sorted"
+}
+POSITIONS = {
+    "k = 0": lambda n: 0,
+    "k = n/2": lambda n: n // 2,
+    "k = n-1": lambda n: n - 1
+}
 
 def make_counter():
     return {
-        "partitions": 0,
+        "recursions": 0,
         "comparisons": 0,
         "swaps": 0,
         "shifts": 0
@@ -39,10 +55,10 @@ def partition(items:list, left:int, right:int, counter:dict, chosen:int=None):
         swap(items, left_ptr, right_ptr, counter)
         left_ptr += 1
     swap(items, left_ptr, pivot_index, counter)
-    counter["partitions"] += 1
     return left_ptr
 
-def quickselect(items:list, k:int, left:int, right:int, counter:dict):
+def quickselect(items:list, k:int, left:int, right:int, counter:dict) -> int:
+    counter["recursions"] += 1
     if left == right:
         return items[left]
     pivot_index = partition(items, left, right, counter)
@@ -75,7 +91,7 @@ def ex01():
             k,
             result,
             reference[k - 1],
-            counter["partitions"],
+            counter["recursions"],
             counter["comparisons"],
             counter["swaps"]
         ])
@@ -86,18 +102,138 @@ def ex01():
             "k",
             "quickselect",
             "sorted[k-1]",
-            "partições",
+            "recursões",
             "comparações",
             "trocas"
         ]
     )
     print(f"\nVetor original preservado: {VALUES}")
 
+def insertion_sort(items:list, left:int, right:int, counter:dict=None):
+    if counter is None:
+        counter = make_counter()
+    for i in range(left + 1, right + 1):
+        value = items[i]
+        j = i - 1
+        while j >= left and greater(items[j], value, counter):
+            items[j + 1] = items[j]
+            counter["shifts"] += 1
+            j -= 1
+        items[j + 1] = value
+
+def choose_pivot_by_history(items:list, left:int, right:int, history:list):
+    if not history:
+        return right
+    recent = history[-HISTORY_K:]
+    insertion_sort(recent, 0, len(recent) - 1)
+    reference = recent[len(recent) // 2]
+    candidates = [left, (left + right) // 2, right]
+    best = candidates[0]
+    for i in candidates:
+        if abs(items[i] - reference) < abs(items[best] - reference):
+            best = i
+    return best
+
+def quickselect_history(items:list, k:int, left:int, right:int, history:list, counter:dict) -> int:
+    counter["recursions"] += 1
+    if left == right:
+        return items[left]
+    chosen = choose_pivot_by_history(items, left, right, history)
+    history.append(items[chosen])
+    pivot_index = partition(items, left, right, counter, chosen)
+    if k == pivot_index:
+        return items[pivot_index]
+    if k < pivot_index:
+        return quickselect_history(items, k, left, pivot_index - 1, history, counter)
+    return quickselect_history(items, k, pivot_index + 1, right, history, counter)
+
+def ex02():
+    metrics=[
+        "comp conv",
+        "comp hist",
+        "trocas conv",
+        "trocas hist",
+        "recursões conv",
+        "recursões hist",
+        "passos / n conv",
+        "passos / n2 conv",
+        "passos / n hist",
+        "passos / n2 hist"
+    ]
+    print(f"Histórico K = {HISTORY_K} escolhas; três posições procuradas")
+    for label, position in POSITIONS.items():
+        def measure(name:str, n:int):
+            pattern = PATTERNS[name]
+            values = generate_vector(n, pattern)
+            k = position(n)
+            plain_counter = make_counter()
+            hist_counter = make_counter()
+            items = values.copy()
+            plain = quickselect(items, k, 0, n - 1, plain_counter)
+            items = values.copy()
+            hist = quickselect_history(items, k, 0, n - 1, [], hist_counter)
+            assert plain == hist == sorted(values)[k]
+            plain_total = (
+                plain_counter["comparisons"] +
+                plain_counter["swaps"] +
+                plain_counter["recursions"]
+            )
+            hist_total = (
+                hist_counter["comparisons"] +
+                hist_counter["swaps"] +
+                hist_counter["recursions"]
+            )
+            return(
+                plain_counter["comparisons"],
+                hist_counter["comparisons"],
+                plain_counter["swaps"],
+                hist_counter["swaps"],
+                plain_counter["recursions"],
+                hist_counter["recursions"],
+                plain_total / n,
+                plain_total / (n * n),
+                hist_total / n,
+                hist_total / (n * n)
+            )
+
+        rows_one_sample = benchmark(
+            axes={
+                "entrada": ["ordenado", "decrescente"],
+                "n": SIZES
+            },
+            measure_fn=measure,
+            metrics=metrics,
+            samples=1
+        )
+        rows_thirty_samples = benchmark(
+            axes={
+                "entrada": ["aleatório", "quase ordenado"],
+                "n": SIZES
+            },
+            measure_fn=measure,
+            metrics=metrics,
+            samples=30
+        )
+        rows = rows_one_sample + rows_thirty_samples
+        print_table(
+            title=f"{label}: contagem por entrada",
+            rows=rows,
+            headers=["entrada", "n"] + metrics[:6],
+            floatfmt=(".0f")
+        )
+        print_table(
+            title=f"{label}: dividido por n e n²",
+            rows=rows,
+            headers=["entrada", "n"] + metrics[6:],
+            floatfmt=("", ".0f", ".2f", ".4f", ".2f", ".4f")
+        )
+
 def main():
     menu(
         title="Grupo 2 - QuickSort e QuickSelect",
         options={
             "Ex01 - QuickSelect: k-ésimo menor elemento": ex01,
+            "Ex02 - Pivô pelas últimas K escolhas": ex02,
         }
     )
 

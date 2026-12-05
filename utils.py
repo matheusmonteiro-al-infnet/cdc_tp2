@@ -1,3 +1,4 @@
+import random
 from itertools import product
 from typing import Callable
 from time import perf_counter
@@ -15,17 +16,34 @@ def speedup(baseline: float, improved: float) -> float:
 
 def add_speedup(
         rows: list,
-        headers: list,
-        slow: int,
-        fast: int,
+        slow: str,
+        fast: str,
         label: str = "quantas vezes mais rápido"
     ):
     for row in rows:
-        row.append(speedup(row[slow], row[fast]))
-    return rows, headers + [label]
+        row[label] = speedup(row[slow], row[fast])
+    return rows
 
 def average(values: list) -> float:
     return sum(values) / len(values)
+
+def generated_nearly_sorted(n: int):
+    values = list(range(n))
+    swaps = max(1, n // 20)
+    for _ in range(swaps):
+        i = random.randint(0, n - 1)
+        j = random.randint(0, n - 1)
+        values[i], values[j] = values[j], values[i]
+    return values
+
+def generate_vector(n: int, pattern: str):
+    patterns = {
+        "sorted": lambda: list(range(n)),
+        "reverse": lambda: list(range(n - 1, -1, -1)),
+        "random": lambda: [random.randint(0, n) for _ in range(n)],
+        "nearly_sorted": lambda: generated_nearly_sorted(n)
+    }
+    return patterns[pattern]()
 
 def benchmark(
         axes: dict,
@@ -35,15 +53,12 @@ def benchmark(
     ):
     rows = []
     for combo in product(*axes.values()):
-        results = []
-        for _ in range(samples):
-            results.append(measure_fn(*combo))
-        row = list(combo)
-        for i in range(len(metrics)):
-            row.append(average([r[i] for r in results]))
+        results = [measure_fn(*combo) for _ in range(samples)]
+        row = dict(zip(axes, combo))
+        for i, metric in enumerate(metrics):
+            row[metric] = average([r[i] for r in results])
         rows.append(row)
-    headers = list(axes) + metrics
-    return rows, headers
+    return rows
 
 def menu(title: str, options: dict):
     names = list(options)
@@ -60,7 +75,11 @@ def menu(title: str, options: dict):
         else:
             print("Opção inválida")
 
-def print_table(title: str, rows: list, headers: list, floatfmt=".2f"):
+def print_table(title: str, rows: list, headers: list = None, floatfmt=".2f"):
+    if rows and isinstance(rows[0], dict):
+        if headers is None:
+            headers = list(rows[0])
+        rows = [[row[name] for name in headers] for row in rows]
     print(f"\n{title}")
     print(tabulate(
         rows,
