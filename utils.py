@@ -102,6 +102,160 @@ class LinkedList:
             return "(vazia)"
         return " -> ".join(str(v) for v in self.to_list())
 
+class DoublyNode:
+    def __init__(self, value):
+        self.__value = value
+        self.__previous:DoublyNode = None
+        self.__next:DoublyNode = None
+
+    @property
+    def value(self):
+        return self.__value
+
+    @property
+    def previous(self):
+        return self.__previous
+
+    @previous.setter
+    def previous(self, node:"DoublyNode"):
+        self.__previous = node
+
+    @property
+    def next(self):
+        return self.__next
+
+    @next.setter
+    def next(self, node:"DoublyNode"):
+        self.__next = node
+
+class DoublyLinkedList:
+    def __init__(self):
+        self.__head:DoublyNode = None
+        self.__tail:DoublyNode = None
+        self.__steps = 0
+        self.__total = 0
+
+    @property
+    def steps(self) -> int:
+        return self.__steps
+
+    @property
+    def head(self):
+        return self.__head
+
+    @property
+    def tail(self):
+        return self.__tail
+
+    def __len__(self) -> int:
+        return self.__total
+
+    def insert(self, value) -> DoublyNode:
+        node = DoublyNode(value)
+        self.__total += 1
+        self.__steps = 0
+        head = self.__head
+        tail = self.__tail
+        if head is None:
+            self.__head = node
+            self.__tail = node
+            return node
+        if value < head.value:
+            node.next = head
+            head.previous = node
+            self.__head = node
+            return node
+        if value >= tail.value:
+            node.previous = tail
+            tail.next = node
+            self.__tail = node
+            return node
+        if value - head.value <= tail.value - value:
+            next_node = head
+            while next_node.value <= value:
+                self.__steps += 1
+                next_node = next_node.next
+            node.previous = next_node.previous
+            node.next = next_node
+            next_node.previous.next = node
+            next_node.previous = node
+            return node
+        previous_node = tail
+        while previous_node.value > value:
+            self.__steps += 1
+            previous_node = previous_node.previous
+        node.next = previous_node.next
+        node.previous = previous_node
+        previous_node.next.previous = node
+        previous_node.next = node
+        return node
+
+    def remove_node(self, node:DoublyNode) -> None:
+        self.__steps = 0
+        if node.previous is None:
+            self.__head = node.next
+        else:
+            node.previous.next = node.next
+        if node.next is None:
+            self.__tail = node.previous
+        else:
+            node.next.previous = node.previous
+        node.previous = None
+        node.next = None
+        self.__total -= 1
+
+    def remove(self, value) -> bool:
+        node = self.find_node(value)
+        search_steps = self.__steps
+        if node is None:
+            return False
+        self.remove_node(node)
+        self.__steps = search_steps
+        return True
+
+    def find_node(self, value):
+        self.__steps = 0
+        head = self.__head
+        tail = self.__tail
+        if head is None:
+            return None
+        if value - head.value <= tail.value - value:
+            node = head
+            while node is not None and node.value <= value:
+                self.__steps += 1
+                if node.value == value:
+                    return node
+                node = node.next
+            return None
+        node = tail
+        while node is not None and node.value >= value:
+            self.__steps += 1
+            if node.value == value:
+                return node
+            node = node.previous
+        return None
+
+    def to_list(self) -> list:
+        values = []
+        node = self.__head
+        while node is not None:
+            values.append(node.value)
+            node = node.next
+        return values
+
+    def to_list_reverse(self) -> list:
+        values = []
+        node = self.__tail
+        while node is not None:
+            values.append(node.value)
+            node = node.previous
+        return values
+
+    def __str__(self) -> str:
+        if self.__head is None:
+            return "(vazia)"
+        return " <-> ".join(str(v) for v in self.to_list())
+
 def timed(fn: Callable, *args, **kwargs):
     start = perf_counter()
     result = fn(*args, **kwargs)

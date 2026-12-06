@@ -1,4 +1,10 @@
-from utils import LinkedList, benchmark, menu, print_table
+from utils import (
+    LinkedList,
+    benchmark,
+    menu,
+    print_table,
+    DoublyLinkedList
+)
 
 VALUES = [50, 10, 30, 20, 40]
 SIZES = [1000, 2000, 4000]
@@ -88,11 +94,106 @@ def ex01():
         floatfmt=(".0f",) * 3 + (".4f",)
     )
 
+def ex02():
+    items = DoublyLinkedList()
+    nodes = {}
+    print(f"Entrada (fora de ordem): {VALUES}\n")
+    rows = []
+    for value in VALUES:
+        nodes[value] = items.insert(value)
+        rows.append([
+            f"insert({value})",
+            str(items),
+            len(items),
+            items.steps
+        ])
+    print_table(
+        title="Exercício 2 - inserção ordenada",
+        rows=rows,
+        headers=["operação", "lista", "tamanho", "nós visitados"]
+    )
+    print(f"\nPercorrendo do início: {items.to_list()}")
+    print(f"Percorrendo do fim:    {items.to_list_reverse()}")
+    rows = []
+    items.remove_node(nodes[30])
+    rows.append([
+        "remove_node(nó 30)",
+        "referência ao nó",
+        str(items),
+        len(items),
+        items.steps
+    ])
+    for value in [10, 50]:
+        items.remove(value)
+        rows.append([
+            f"remove({value})",
+            "busca pelo valor",
+            str(items),
+            len(items),
+            items.steps
+        ])
+    items.remove(99)
+    rows.append([
+        "remove(99)",
+        "busca pelo valor",
+        str(items),
+        len(items),
+        items.steps
+    ])
+    print_table(
+        title="Remoção: com a referência x buscando pelo valor",
+        rows=rows,
+        headers=["operação", "forma", "lista", "tamanho", "nós visitados"]
+    )
+
+    def measure(n:int):
+        values = list(range(n))
+        out = {}
+        for label, k in (("primeiro (head)", 0), ("meio", n // 2),
+                         ("último (tail)", -1)):
+            items = DoublyLinkedList()
+            refs = [items.insert(value) for value in values]
+            items.remove_node(refs[k])
+            by_reference = items.steps
+
+            items = DoublyLinkedList()
+            for value in values:
+                items.insert(value)
+            items.remove(values[k])
+            searching = items.steps
+
+            out[label] = (
+                by_reference,
+                searching,
+                searching / n
+            )
+        return out
+
+    metrics = [
+        "com referência",
+        "buscando",
+        "buscando / n"
+    ]
+    rows = benchmark(
+        axes={"n": SIZES},
+        measure_fn=measure,
+        metrics=metrics,
+        samples=1,
+        inner="nó removido"
+    )
+    print_table(
+        title="Análise - UMA remoção: nós visitados",
+        rows=rows,
+        headers=["n", "nó removido"] + metrics,
+        floatfmt=(".0f", "") + (".0f",) * 2 + (".4f",)
+    )
+
 def main():
     menu(
         title="Grupo 3 - Estruturas de dados lineares",
         options={
-            "Ex01 - Lista encadeada": ex01
+            "Ex01 - Lista encadeada": ex01,
+            "Ex02 - Lista duplamente encadeada ordenada": ex02,
         }
     )
 
