@@ -3,11 +3,14 @@ from utils import (
     benchmark,
     menu,
     print_table,
-    DoublyLinkedList
+    DoublyLinkedList,
+    CircularDoublyList
 )
 
 VALUES = [50, 10, 30, 20, 40]
 SIZES = [1000, 2000, 4000]
+PROCESSES = [("P1", 5), ("P2", 2), ("P3", 4)]
+QUANTUM = 2
 
 def ex01():
     items = LinkedList()
@@ -149,8 +152,7 @@ def ex02():
     def measure(n:int):
         values = list(range(n))
         out = {}
-        for label, k in (("primeiro (head)", 0), ("meio", n // 2),
-                         ("último (tail)", -1)):
+        for label, k in (("primeiro (head)", 0), ("meio", n // 2), ("último (tail)", -1)):
             items = DoublyLinkedList()
             refs = [items.insert(value) for value in values]
             items.remove_node(refs[k])
@@ -188,12 +190,72 @@ def ex02():
         floatfmt=(".0f", "") + (".0f",) * 2 + (".4f",)
     )
 
+def round_robin(processes:list, quantum:int):
+    queue = CircularDoublyList()
+    for name, units in processes:
+        queue.insert_end([name, units])
+    timeline = []
+    clock = 0
+    node = queue.head
+    while len(queue) > 0:
+        name, remaining = node.value
+        used = min(quantum, remaining)
+        node.value[1] = remaining - used
+        clock += used
+        finished = node.value[1] == 0
+        next_node = node.next
+        if finished:
+            queue.remove_node(node)
+        timeline.append([
+            clock,
+            name,
+            used,
+            node.value[1],
+            "terminou" if finished else "volta para a fila",
+            ", ".join(p[0] for p in queue.to_list()) or "(vazia)"
+        ])
+        if len(queue) == 0:
+            break
+        node = next_node
+    return timeline
+
+
+def ex03():
+    items = CircularDoublyList()
+    for value in ["A", "B", "C"]:
+        items.insert_end(value)
+    print(f"Lista circular dupla: {items}")
+
+    node = items.head
+    forward = []
+    for _ in range(7):
+        forward.append(node.value)
+        node = node.next
+    print(f"7 passos para frente: {forward}")
+
+    node = items.head
+    backward = []
+    for _ in range(7):
+        node = node.previous
+        backward.append(node.value)
+    print(f"7 passos para trás: {backward}\n")
+
+    print(f"Processos: {PROCESSES}")
+    print(f"Quantum: {QUANTUM}\n")
+    print_table(
+        title="Exercício 3 - escalonamento Round-Robin",
+        rows=round_robin(PROCESSES, QUANTUM),
+        headers=["tempo", "processo", "executou", "falta", "situação", "fila depois"]
+    )
+
+
 def main():
     menu(
         title="Grupo 3 - Estruturas de dados lineares",
         options={
             "Ex01 - Lista encadeada": ex01,
             "Ex02 - Lista duplamente encadeada ordenada": ex02,
+            "Ex03 - Lista circular dupla e Round-Robin": ex03,
         }
     )
 

@@ -256,6 +256,74 @@ class DoublyLinkedList:
             return "(vazia)"
         return " <-> ".join(str(v) for v in self.to_list())
 
+class CircularDoublyList:
+    def __init__(self):
+        self.__head:DoublyNode = None
+        self.__steps = 0
+        self.__total = 0
+
+    @property
+    def steps(self) -> int:
+        return self.__steps
+
+    @property
+    def head(self):
+        return self.__head
+
+    def __len__(self) -> int:
+        return self.__total
+
+    def insert_end(self, value) -> DoublyNode:
+        node = DoublyNode(value)
+        self.__total += 1
+        self.__steps = 0
+        if self.__head is None:
+            node.next = node
+            node.previous = node
+            self.__head = node
+            return node
+        last = self.__head.previous
+        node.previous = last
+        node.next = self.__head
+        last.next = node
+        self.__head.previous = node
+        return node
+
+    def insert_start(self, value) -> DoublyNode:
+        node = self.insert_end(value)
+        self.__head = node
+        return node
+
+    def remove_node(self, node:DoublyNode) -> None:
+        self.__steps = 0
+        if node.next is node:
+            self.__head = None
+        else:
+            node.previous.next = node.next
+            node.next.previous = node.previous
+            if node is self.__head:
+                self.__head = node.next
+        node.previous = None
+        node.next = None
+        self.__total -= 1
+
+    def to_list(self) -> list:
+        values = []
+        if self.__head is None:
+            return values
+        node = self.__head
+        while True:
+            values.append(node.value)
+            node = node.next
+            if node is self.__head:
+                return values
+
+    def __str__(self) -> str:
+        if self.__head is None:
+            return "(vazia)"
+        return " <-> ".join(str(v) for v in self.to_list()) + " <-> (volta)"
+
+
 def timed(fn: Callable, *args, **kwargs):
     start = perf_counter()
     result = fn(*args, **kwargs)
