@@ -19,6 +19,8 @@ POSITIONS = {
     "k = n/2": lambda n: n // 2,
     "k = n-1": lambda n: n - 1
 }
+CUTOFF = 10
+CUTOFFS = [5, 10, 20]
 
 def make_counter():
     return {
@@ -359,13 +361,216 @@ def ex03():
         headers=["entrada", "n"] + metrics[11:],
         floatfmt=("", ".0f", ".2f", ".4f", ".2f", ".4f")
     )
+
+def partition_two_pivots(items:list, left:int, right:int, counter:dict):
+    if greater(items[left], items[right], counter):
+        swap(items, left, right, counter)
+    small_pivot = items[left]
+    large_pivot = items[right]
+    smaller_index = left + 1
+    larger_index = right - 1
+    current_index = left + 1
+    while current_index <= larger_index:
+        if less(items[current_index], small_pivot, counter):
+            swap(items, current_index, smaller_index, counter)
+            smaller_index += 1
+        elif greater(items[current_index], large_pivot, counter):
+            while greater(items[larger_index], large_pivot, counter) and current_index < larger_index:
+                larger_index -= 1
+            swap(items, current_index, larger_index, counter)
+            larger_index -= 1
+            if less(items[current_index], small_pivot, counter):
+                swap(items, current_index, smaller_index, counter)
+                smaller_index += 1
+        current_index += 1
+    smaller_index -= 1
+    larger_index += 1
+    swap(items, left, smaller_index, counter)
+    swap(items, right, larger_index, counter)
+    return smaller_index, larger_index
+
+def ex04():
+    items = VALUES.copy()
+    counter = make_counter()
+    print(f"Vetor: {items}")
+    p1, p2 = partition_two_pivots(items, 0, len(items) - 1, counter)
+    print(f"Depois de particionar: {items}")
+    print(f"Pivô menor: posição {p1}, valor {items[p1]}")
+    print(f"Pivô maior: posição {p2}, valor {items[p2]}")
+    print_table(
+        title="Exercício 4 - as três regiões do particionamento",
+        rows=[
+            ["menores que o pivô menor", items[:p1]],
+            ["entre os dois pivôs", items[p1+1:p2]],
+            ["maiores que o pivô maior", items[p2+1:]]
+        ],
+        headers=["região", "conteúdo"]
+    )
+    rows = []
+    def collect(values, left, right):
+        if right - left < 1:
+            return
+        counter = make_counter()
+        low, high = partition_two_pivots(values, left, right, counter)
+        rows.append([
+            right - left + 1,
+            left,
+            right,
+            str(values[left:right + 1]),
+            values[low],
+            values[high],
+            counter["comparisons"],
+            counter["swaps"]
+        ])
+        collect(values, left, low - 1)
+        collect(values, low + 1, high - 1)
+        collect(values, high + 1, right)
+    values = VALUES.copy()
+    collect(values, 0, len(values) - 1)
+    print_table(
+        title="Exercício 4 - um particionamento por chamada",
+        rows=rows,
+        headers=["elementos", "início", "fim", "faixa", "pivô menor", "pivô maior", "comp", "trocas"]
+    )
+    print(f"Vetor ordenado: {values}")
+
+def quicksort_cutoff(values:list, cutoff:int=CUTOFF):
+    items = values.copy()
+    counter = make_counter()
+    def _quicksort_cutoff(items:list, left:int, right:int, counter:dict, depth:int=0):
+        counter["recursions"] += 1
+        if depth > counter["depth"]:
+            counter["depth"] = depth
+        if right - left + 1 < cutoff:
+            insertion_sort(items, left, right, counter)
+            return
+        pivot_index = partition(items, left, right, counter)
+        _quicksort_cutoff(items, left, pivot_index - 1, counter, depth + 1)
+        _quicksort_cutoff(items, pivot_index + 1, right, counter, depth + 1)
+    _quicksort_cutoff(items, 0, len(items) - 1, counter)
+    return items, counter
+
+def ex05():
+    def measure(name:str, n:int):
+        pattern = PATTERNS[name]
+        values = generate_vector(n, pattern)
+        plain_items, plain_counter = quicksort(values)
+        cutoff_items, cutoff_counter = quicksort_cutoff(values)
+        assert plain_items == cutoff_items == sorted(values)
+        plain_total = (
+            plain_counter["comparisons"] +
+            plain_counter["swaps"] +
+            plain_counter["shifts"] +
+            plain_counter["recursions"]
+        )
+        cutoff_total = (
+            cutoff_counter["comparisons"] +
+            cutoff_counter["swaps"] +
+            cutoff_counter["shifts"] +
+            cutoff_counter["recursions"]
+        )
+        return(
+            plain_total,
+            cutoff_total,
+            plain_total / cutoff_total
+        )
+    def measure_cutoffs(name:str, n:int):
+        pattern = PATTERNS[name]
+        values = generate_vector(n, pattern)
+        out = {}
+        for cutoff in CUTOFFS:
+            items = values.copy()
+            items, counter = quicksort_cutoff(items, cutoff)
+            assert items == sorted(values)
+            total = (
+                counter["comparisons"] +
+                counter["swaps"] +
+                counter["shifts"] +
+                counter["recursions"]
+            )
+            out[f"corte {cutoff}"] = (
+                counter["comparisons"],
+                counter["swaps"],
+                counter["shifts"],
+                counter["recursions"],
+                counter["depth"],
+                total
+            )
+        return out
+    print(f"Limiar: subvetor com menos de {CUTOFF} elementos vai para o Insertion Sort")
+    metrics = [
+        "passos puro",
+        "passos corte",
+        "speedup"
+    ]
+    rows_one_sample = benchmark(
+        axes={
+            "entrada": ["ordenado", "decrescente"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics,
+        samples=1
+    )
+    rows_five_sample = benchmark(
+        axes={
+            "entrada": ["aleatório", "quase ordenado"],
+            "n": SIZES
+        },
+        measure_fn=measure,
+        metrics=metrics
+    )
+    rows = rows_one_sample + rows_five_sample
+    print_table(
+        title="Exercício 5  - Quicksort puro x Quicksort com corte",
+        rows=rows,
+        headers=["entrada", "n"] + metrics,
+        floatfmt=("", ".0f", ".0f", ".0f", ".2f")
+    )
+    cutoff_metrics = [
+        "comp",
+        "trocas",
+        "desloc",
+        "rec",
+        "profund",
+        "passos"
+    ]
+    cutoff_rows_one_sample = benchmark(
+        axes={
+            "entrada": ["ordenado", "decrescente"],
+            "n": SIZES
+        },
+        measure_fn=measure_cutoffs,
+        metrics=cutoff_metrics,
+        samples=1,
+        inner="limiar"
+    )
+    cutoff_rows_five_samples = benchmark(
+        axes={
+            "entrada": ["aleatório", "quase ordenado"],
+            "n": SIZES
+        },
+        measure_fn=measure_cutoffs,
+        metrics=cutoff_metrics,
+        inner="limiar"
+    )
+    cutoff_rows = cutoff_rows_one_sample + cutoff_rows_five_samples
+    print_table(
+        title="Exercício 5 - o efeito do limiar",
+        rows=cutoff_rows,
+        headers=["entrada", "n", "limiar"] + cutoff_metrics,
+        floatfmt=".0f"
+    )
+
 def main():
     menu(
         title="Grupo 2 - QuickSort e QuickSelect",
         options={
             "Ex01 - QuickSelect: k-ésimo menor elemento": ex01,
             "Ex02 - Pivô pelas últimas K escolhas": ex02,
-            "Ex03 - QuickSort: pivô fixo x mediana de três": ex03
+            "Ex03 - QuickSort: pivô fixo x mediana de três": ex03,
+            "Ex04 - QuickSort: particionamento com dois pivôs": ex04,
+            "Ex05 - QuickSort: corte para Insertion Sort": ex05
         }
     )
 
