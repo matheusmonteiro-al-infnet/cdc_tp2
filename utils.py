@@ -4,6 +4,104 @@ from typing import Callable
 from time import perf_counter
 from tabulate import tabulate
 
+class Node:
+    def __init__(self, value):
+        self.__value = value
+        self.__next:Node = None
+
+    @property
+    def value(self):
+        return self.__value
+
+    @property
+    def next(self):
+        return self.__next
+    @next.setter
+    def next(self, node:"Node"):
+        self.__next = node
+
+class LinkedList:
+    def __init__(self):
+        self.__head:Node = None
+        self.__steps = 0
+        self.__total = 0
+
+    @property
+    def steps(self):
+        return self.__steps
+
+    @property
+    def head(self):
+        return self.__head
+
+    def __len__(self):
+        return self.__total
+
+    def insert_start(self, value):
+        self.__steps = 0
+        node = Node(value)
+        node.next = self.__head
+        self.__head = node
+        self.__total += 1
+
+    def insert_end(self, value):
+        self.__steps = 0
+        node = Node(value)
+        if self.__head is None:
+            self.__head = node
+            self.__total += 1
+            return
+        last = self.__head
+        self.__steps = 1
+        while last.next is not None:
+            self.__steps += 1
+            last = last.next
+        last.next = node
+        self.__total += 1
+
+    def find_node(self, value):
+        self.__steps = 0
+        node = self.__head
+        while node is not None:
+            self.__steps += 1
+            if node.value == value:
+                return node
+            node = node.next
+        return None
+
+    def search(self, value):
+        return self.find_node(value) is not None
+
+    def remove(self, value):
+        self.__steps = 0
+        previous = None
+        node = self.__head
+        while node is not None:
+            self.__steps += 1
+            if node.value == value:
+                if previous is None:
+                    self.__head = node.next
+                else:
+                    previous.next = node.next
+                self.__total -= 1
+                return True
+            previous = node
+            node = node.next
+        return False
+
+    def to_list(self):
+        values = []
+        node = self.__head
+        while node is not None:
+            values.append(node.value)
+            node = node.next
+        return values
+
+    def __str__(self):
+        if self.__head is None:
+            return "(vazia)"
+        return " -> ".join(str(v) for v in self.to_list())
+
 def timed(fn: Callable, *args, **kwargs):
     start = perf_counter()
     result = fn(*args, **kwargs)
