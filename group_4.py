@@ -5,6 +5,7 @@ from utils import (
 
 VALUES = [1, 3, 4, 7, 8, 10, 15, 20, 25, 30, 42, 50]
 DEPTH_LIMIT = 2
+DISKS = [4, 5]
 
 def recursive_sum(values:list, n:int, counter:list):
     counter[0] += 1
@@ -119,13 +120,38 @@ def ex03():
         headers=["procurado", "índice", "chamadas (pura)", "chamadas (híbrida)", "passos do laço"]
     )
 
+def hanoi(n:int, a:str, b:str, c:str, moves:list):
+    if n == 0:
+        return
+    hanoi(n - 1, a, c, b, moves)
+    moves.append((n, a, c))
+    hanoi(n - 1, b, a, c, moves)
+
+def ex04():
+    for n in DISKS:
+        moves = []
+        hanoi(n, "A", "B", "C", moves)
+        rows = []
+        for i, (disk, source, target) in enumerate(moves, start=1):
+            rows.append([
+                i,
+                disk,
+                f"{source} -> {target}"
+            ])
+        print_table(
+            title=f"Exercício 4 - Torre de Hanoi com {n} discos ({len(moves)} movimentos)",
+            rows=rows,
+            headers=["movimento", "disco", "de -> para"]
+        )
+
 def main():
     menu(
         title="Grupo 4 - Algoritmos recursivos",
         options={
             "Ex01 - Soma recursiva dos n primeiros": ex01,
             "Ex02 - Busca binária recursiva": ex02,
-            "Ex03 - Busca binária híbrida": ex03
+            "Ex03 - Busca binária híbrida": ex03,
+            "Ex04 - Torre de Hanoi": ex04
         }
     )
 
